@@ -1,0 +1,12 @@
+packages:
+  "recharts": "For dashboard data visualization and threat metrics"
+  "date-fns": "For formatting timestamps and audit logs"
+  "clsx": "Utility for constructing className strings conditionally"
+  "tailwind-merge": "Utility for merging tailwind classes without conflicts"
+
+images: []
+
+notes:
+  - "Assuming React Query hooks are properly exported from @workspace/api-client-react"
+  - "Using a custom dark theme optimized for a cybersecurity SOC dashboard"
+  - "App relies on relative API paths (/api/...)"

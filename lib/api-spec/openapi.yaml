@@ -1,0 +1,700 @@
+openapi: 3.1.0
+info:
+  title: Api
+  version: 1.0.0
+  description: Advanced Threat Intelligence Platform (TIP) & Dynamic Policy Enforcer - Finance & Banking
+servers:
+  - url: /api
+    description: Base API path
+tags:
+  - name: health
+    description: Health operations
+  - name: indicators
+    description: Threat Indicators (IOCs)
+  - name: ingestion
+    description: OSINT feed ingestion
+  - name: enforcement
+    description: Policy enforcement (firewall rules)
+  - name: audit
+    description: Compliance audit log
+  - name: safelist
+    description: Safe IP/domain list management
+  - name: dashboard
+    description: Dashboard statistics
+
+paths:
+  /healthz:
+    get:
+      operationId: healthCheck
+      tags: [health]
+      summary: Health check
+      responses:
+        "200":
+          description: Healthy
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/HealthStatus"
+
+  /indicators:
+    get:
+      operationId: listIndicators
+      tags: [indicators]
+      summary: List threat indicators
+      parameters:
+        - name: type
+          in: query
+          schema:
+            type: string
+            enum: [ip, domain, url, hash, email]
+        - name: minRiskScore
+          in: query
+          schema:
+            type: number
+        - name: source
+          in: query
+          schema:
+            type: string
+        - name: limit
+          in: query
+          schema:
+            type: integer
+            default: 50
+        - name: offset
+          in: query
+          schema:
+            type: integer
+            default: 0
+      responses:
+        "200":
+          description: List of indicators
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/IndicatorListResponse"
+
+    post:
+      operationId: createIndicator
+      tags: [indicators]
+      summary: Manually add a threat indicator
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateIndicatorRequest"
+      responses:
+        "201":
+          description: Indicator created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ThreatIndicator"
+
+  /indicators/{id}:
+    get:
+      operationId: getIndicator
+      tags: [indicators]
+      summary: Get a single threat indicator
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Indicator found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ThreatIndicator"
+        "404":
+          description: Not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+    delete:
+      operationId: deleteIndicator
+      tags: [indicators]
+      summary: Remove a threat indicator
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "204":
+          description: Deleted
+
+  /ingestion/run:
+    post:
+      operationId: triggerIngestion
+      tags: [ingestion]
+      summary: Trigger a manual OSINT ingestion run
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/IngestionRequest"
+      responses:
+        "200":
+          description: Ingestion result
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/IngestionResult"
+
+  /ingestion/feeds:
+    get:
+      operationId: listFeeds
+      tags: [ingestion]
+      summary: List configured OSINT feeds and their status
+      responses:
+        "200":
+          description: Feed list
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/FeedListResponse"
+
+  /enforcement/rules:
+    get:
+      operationId: listEnforcementRules
+      tags: [enforcement]
+      summary: List active enforcement rules (blocked IPs)
+      responses:
+        "200":
+          description: Active rules
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/EnforcementRuleListResponse"
+
+    post:
+      operationId: createEnforcementRule
+      tags: [enforcement]
+      summary: Manually block an IP
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateEnforcementRuleRequest"
+      responses:
+        "201":
+          description: Rule created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/EnforcementRule"
+
+  /enforcement/rules/{id}:
+    delete:
+      operationId: deleteEnforcementRule
+      tags: [enforcement]
+      summary: Unblock an IP (remove enforcement rule)
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "204":
+          description: Rule removed
+
+  /enforcement/daemon:
+    get:
+      operationId: getDaemonStatus
+      tags: [enforcement]
+      summary: Get enforcement daemon status
+      responses:
+        "200":
+          description: Daemon status
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DaemonStatus"
+
+  /safelist:
+    get:
+      operationId: listSafelist
+      tags: [safelist]
+      summary: List safelist entries
+      responses:
+        "200":
+          description: Safe list
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SafelistResponse"
+
+    post:
+      operationId: addToSafelist
+      tags: [safelist]
+      summary: Add IP/domain to safe list
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateSafelistEntryRequest"
+      responses:
+        "201":
+          description: Entry added
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SafelistEntry"
+
+  /safelist/{id}:
+    delete:
+      operationId: deleteSafelistEntry
+      tags: [safelist]
+      summary: Remove a safelist entry
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "204":
+          description: Entry removed
+
+  /audit/logs:
+    get:
+      operationId: listAuditLogs
+      tags: [audit]
+      summary: List immutable compliance audit logs
+      parameters:
+        - name: action
+          in: query
+          schema:
+            type: string
+        - name: limit
+          in: query
+          schema:
+            type: integer
+            default: 100
+        - name: offset
+          in: query
+          schema:
+            type: integer
+            default: 0
+      responses:
+        "200":
+          description: Audit log entries
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AuditLogListResponse"
+
+  /dashboard/stats:
+    get:
+      operationId: getDashboardStats
+      tags: [dashboard]
+      summary: Get platform statistics for dashboard
+      responses:
+        "200":
+          description: Dashboard statistics
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DashboardStats"
+
+components:
+  schemas:
+    HealthStatus:
+      type: object
+      properties:
+        status:
+          type: string
+      required: [status]
+
+    ErrorResponse:
+      type: object
+      properties:
+        error:
+          type: string
+        message:
+          type: string
+      required: [error, message]
+
+    ThreatIndicator:
+      type: object
+      properties:
+        id:
+          type: integer
+        value:
+          type: string
+        type:
+          type: string
+          enum: [ip, domain, url, hash, email]
+        source:
+          type: string
+        riskScore:
+          type: number
+        tags:
+          type: array
+          items:
+            type: string
+        country:
+          type: string
+          nullable: true
+        description:
+          type: string
+          nullable: true
+        firstSeen:
+          type: string
+          format: date-time
+        lastSeen:
+          type: string
+          format: date-time
+        enforced:
+          type: boolean
+        pulseCount:
+          type: integer
+      required:
+        - id
+        - value
+        - type
+        - source
+        - riskScore
+        - tags
+        - firstSeen
+        - lastSeen
+        - enforced
+        - pulseCount
+
+    IndicatorListResponse:
+      type: object
+      properties:
+        indicators:
+          type: array
+          items:
+            $ref: "#/components/schemas/ThreatIndicator"
+        total:
+          type: integer
+        limit:
+          type: integer
+        offset:
+          type: integer
+      required: [indicators, total, limit, offset]
+
+    CreateIndicatorRequest:
+      type: object
+      properties:
+        value:
+          type: string
+        type:
+          type: string
+          enum: [ip, domain, url, hash, email]
+        source:
+          type: string
+        riskScore:
+          type: number
+        tags:
+          type: array
+          items:
+            type: string
+        description:
+          type: string
+      required: [value, type, source]
+
+    IngestionRequest:
+      type: object
+      properties:
+        feeds:
+          type: array
+          items:
+            type: string
+            enum: [alienvault_otx, virustotal, blocklist_de, feodo_tracker, abuse_ch]
+
+    IngestionResult:
+      type: object
+      properties:
+        ingested:
+          type: integer
+        deduplicated:
+          type: integer
+        newIndicators:
+          type: integer
+        feedResults:
+          type: array
+          items:
+            $ref: "#/components/schemas/FeedResult"
+        durationMs:
+          type: number
+      required: [ingested, deduplicated, newIndicators, feedResults, durationMs]
+
+    FeedResult:
+      type: object
+      properties:
+        feed:
+          type: string
+        status:
+          type: string
+          enum: [success, error, skipped]
+        count:
+          type: integer
+        error:
+          type: string
+          nullable: true
+      required: [feed, status, count]
+
+    FeedListResponse:
+      type: object
+      properties:
+        feeds:
+          type: array
+          items:
+            $ref: "#/components/schemas/FeedInfo"
+      required: [feeds]
+
+    FeedInfo:
+      type: object
+      properties:
+        name:
+          type: string
+        label:
+          type: string
+        enabled:
+          type: boolean
+        requiresApiKey:
+          type: boolean
+        lastRun:
+          type: string
+          format: date-time
+          nullable: true
+        lastCount:
+          type: integer
+          nullable: true
+        status:
+          type: string
+          enum: [active, error, unconfigured, never_run]
+      required: [name, label, enabled, requiresApiKey, status]
+
+    EnforcementRule:
+      type: object
+      properties:
+        id:
+          type: integer
+        ipAddress:
+          type: string
+        indicatorId:
+          type: integer
+          nullable: true
+        reason:
+          type: string
+        riskScore:
+          type: number
+        autoBlocked:
+          type: boolean
+        createdAt:
+          type: string
+          format: date-time
+        active:
+          type: boolean
+      required: [id, ipAddress, reason, riskScore, autoBlocked, createdAt, active]
+
+    EnforcementRuleListResponse:
+      type: object
+      properties:
+        rules:
+          type: array
+          items:
+            $ref: "#/components/schemas/EnforcementRule"
+        total:
+          type: integer
+      required: [rules, total]
+
+    CreateEnforcementRuleRequest:
+      type: object
+      properties:
+        ipAddress:
+          type: string
+        reason:
+          type: string
+        riskScore:
+          type: number
+      required: [ipAddress, reason]
+
+    DaemonStatus:
+      type: object
+      properties:
+        running:
+          type: boolean
+        lastScan:
+          type: string
+          format: date-time
+          nullable: true
+        blockedThisSession:
+          type: integer
+        riskThreshold:
+          type: number
+        scanIntervalSeconds:
+          type: integer
+      required: [running, blockedThisSession, riskThreshold, scanIntervalSeconds]
+
+    SafelistEntry:
+      type: object
+      properties:
+        id:
+          type: integer
+        value:
+          type: string
+        type:
+          type: string
+          enum: [ip, cidr, domain]
+        description:
+          type: string
+        addedBy:
+          type: string
+        createdAt:
+          type: string
+          format: date-time
+      required: [id, value, type, description, addedBy, createdAt]
+
+    SafelistResponse:
+      type: object
+      properties:
+        entries:
+          type: array
+          items:
+            $ref: "#/components/schemas/SafelistEntry"
+        total:
+          type: integer
+      required: [entries, total]
+
+    CreateSafelistEntryRequest:
+      type: object
+      properties:
+        value:
+          type: string
+        type:
+          type: string
+          enum: [ip, cidr, domain]
+        description:
+          type: string
+        addedBy:
+          type: string
+      required: [value, type, description]
+
+    AuditLogEntry:
+      type: object
+      properties:
+        id:
+          type: integer
+        action:
+          type: string
+        actor:
+          type: string
+        targetType:
+          type: string
+        targetValue:
+          type: string
+          nullable: true
+        details:
+          type: string
+          nullable: true
+        ipAddress:
+          type: string
+          nullable: true
+        severity:
+          type: string
+          enum: [info, warning, critical]
+        checksum:
+          type: string
+        createdAt:
+          type: string
+          format: date-time
+      required: [id, action, actor, targetType, severity, checksum, createdAt]
+
+    AuditLogListResponse:
+      type: object
+      properties:
+        logs:
+          type: array
+          items:
+            $ref: "#/components/schemas/AuditLogEntry"
+        total:
+          type: integer
+        limit:
+          type: integer
+        offset:
+          type: integer
+      required: [logs, total, limit, offset]
+
+    DashboardStats:
+      type: object
+      properties:
+        totalIndicators:
+          type: integer
+        highRiskIndicators:
+          type: integer
+        activeBlocks:
+          type: integer
+        indicatorsLast24h:
+          type: integer
+        topSources:
+          type: array
+          items:
+            $ref: "#/components/schemas/SourceStat"
+        riskDistribution:
+          type: array
+          items:
+            $ref: "#/components/schemas/RiskBucket"
+        indicatorTypeBreakdown:
+          type: array
+          items:
+            $ref: "#/components/schemas/TypeStat"
+        recentActivity:
+          type: array
+          items:
+            $ref: "#/components/schemas/AuditLogEntry"
+        daemonStatus:
+          $ref: "#/components/schemas/DaemonStatus"
+      required:
+        - totalIndicators
+        - highRiskIndicators
+        - activeBlocks
+        - indicatorsLast24h
+        - topSources
+        - riskDistribution
+        - indicatorTypeBreakdown
+        - recentActivity
+        - daemonStatus
+
+    SourceStat:
+      type: object
+      properties:
+        source:
+          type: string
+        count:
+          type: integer
+      required: [source, count]
+
+    RiskBucket:
+      type: object
+      properties:
+        range:
+          type: string
+        count:
+          type: integer
+        label:
+          type: string
+      required: [range, count, label]
+
+    TypeStat:
+      type: object
+      properties:
+        type:
+          type: string
+        count:
+          type: integer
+      required: [type, count]
